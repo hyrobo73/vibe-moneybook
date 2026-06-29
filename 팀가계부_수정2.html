@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>한여름 밤의 팀 가계부 🌴</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 둥글고 귀여운 폰트 적용 -->
+    <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Nanum+Gothic:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Chart.js: 아름다운 주차별/카테고리별 그래프 구현용 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (XLSX): 지출 내역 엑셀 다운로드 기능 구현용 -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Nanum Gothic', sans-serif;
+            background-color: #f0f9ff; /* 매우 연한 파스텔 하늘색 */
+            background-image: radial-gradient(#e0f2fe 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        .fancy-title {
+            font-family: 'Gaegu', sans-serif;
+        }
+        /* 파스텔 톤 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* 수박 흔들리는 애니메이션 (경고용) */
+        @keyframes shake {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-8deg); }
+            75% { transform: rotate(8deg); }
+        }
+        .shake-animation {
+            animation: shake 0.5s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800 pb-12">
+
+    <!-- 해변 및 야자수 테마 상단 배너 -->
+    <header class="relative overflow-hidden bg-gradient-to-b from-sky-200 via-sky-100 to-amber-50 border-b border-sky-100 py-8 px-4 text-center shadow-sm">
+        <!-- 배경 장식 (파스텔 야자수 & 파도 느낌 일러스트 대용 SVG) -->
+        <div class="absolute top-2 left-4 text-4xl opacity-80 select-none">🌴</div>
+        <div class="absolute top-2 right-4 text-4xl opacity-80 select-none">🍉</div>
+        <div class="absolute bottom-0 left-0 right-0 h-4 bg-gradient-to-r from-yellow-100 via-amber-100 to-yellow-100 opacity-70"></div>
+        
+        <div class="max-w-4xl mx-auto relative z-10">
+            <span class="inline-block px-3 py-1 bg-teal-100 text-teal-800 rounded-full text-xs font-bold tracking-wider mb-2 shadow-sm">SUMMER TEAM BUDGET</span>
+            <h1 class="fancy-title text-4xl md:text-5xl font-bold text-sky-800 tracking-tight drop-shadow-sm flex justify-center items-center gap-2">
+                🌴 시원한 여름날의 팀 가계부 🍉
+            </h1>
+            <p class="text-xs md:text-sm text-sky-600 mt-2 font-medium">우리 팀의 여름철 지출을 투명하고 시원하게 관리해요!</p>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 mt-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- 왼쪽 사이드바: 팀원 관리 & 목표 예산 설정 -->
+        <div class="lg:col-span-1 space-y-6">
+            
+            <!-- 1. 목표 예산 설정 카드 -->
+            <div class="bg-white rounded-2xl p-6 shadow-md border border-red-100 relative overflow-hidden">
+                <!-- 파스텔 수박 데코 -->
+                <div class="absolute top-2 right-3 text-2xl select-none" id="budget-status-emoji">🍉</div>
+                <h2 class="text-lg font-bold text-rose-700 mb-4 flex items-center gap-2">
+                    🎯 월간 지출 목표
+                </h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs text-slate-500 font-semibold mb-1">이번 달 목표 예산 (원)</label>
+                        <div class="flex gap-2">
+                            <input type="number" id="target-budget-input" value="1000000" min="0" step="10000"
+                                   class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-300 text-sm font-semibold text-right">
+                            <button onclick="updateTargetBudget()" 
+                                    class="bg-rose-300 hover:bg-rose-400 text-rose-950 font-bold px-4 py-2 rounded-xl text-sm transition shadow-sm">
+                                설정
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 예산 대비 현재 지출 프로그레스 바 -->
+                    <div class="pt-2">
+                        <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                            <span>현재 지출 진행률</span>
+                            <span id="budget-ratio-text">0%</span>
+                        </div>
+                        <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                            <div id="budget-progress-bar" class="bg-rose-300 h-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- 경고 메시지 영역 -->
+                    <div id="budget-warning-box" class="hidden p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-medium flex items-start gap-2">
+                        <span class="text-base">🚨</span>
+                        <div>
+                            <span class="font-bold">앗! 경고!</span> 지출이 이번 달 목표 예산을 초과했습니다! 냉방비를 아껴봐요! 🧊
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 팀원 등록 및 관리 카드 -->
+            <div class="bg-white rounded-2xl p-6 shadow-md border border-teal-100">
+                <h2 class="text-lg font-bold text-teal-800 mb-4 flex items-center gap-2">
+                    👥 여름 해변의 팀원들
+                </h2>
+                
+                <div class="space-y-4">
+                    <div class="flex gap-2">
+                        <input type="text" id="member-name-input" placeholder="새 팀원 이름 입력" 
+                               class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-300 text-sm">
+                        <button onclick="addTeamMember()" 
+                                class="bg-teal-300 hover:bg-teal-400 text-teal-950 font-bold px-4 py-2 rounded-xl text-sm transition shrink-0 shadow-sm">
+                            등록
+                        </button>
+                    </div>
+
+                    <div>
+                        <p class="text-xs text-slate-400 font-semibold mb-2">등록된 멤버 목록 (클릭 시 삭제)</p>
+                        <div id="member-badge-list" class="flex flex-wrap gap-2 max-h-36 overflow-y-auto p-1">
+                            <!-- JS를 통해 동적으로 배지가 렌더링됩니다. -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. 카테고리별 & 주차별 지출 통계 카드 -->
+            <div class="bg-white rounded-2xl p-6 shadow-md border border-amber-100">
+                <h2 class="text-lg font-bold text-amber-800 mb-4 flex items-center gap-2">
+                    📊 지출 통계 & 그래프
+                </h2>
+                <div class="space-y-6">
+                    <!-- 카테고리 분포 도넛 그래프 -->
+                    <div>
+                        <h3 class="text-xs font-bold text-slate-500 mb-2 flex justify-between">
+                            <span>🎈 카테고리별 지출 비율</span>
+                            <span class="text-[10px] text-slate-400">(선택월 기준)</span>
+                        </h3>
+                        <div class="relative w-full aspect-square max-w-[200px] mx-auto">
+                            <canvas id="categoryChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- 주차별 지출 바 그래프 -->
+                    <div class="border-t border-slate-100 pt-4">
+                        <h3 class="text-xs font-bold text-slate-500 mb-2 flex justify-between">
+                            <span>📅 주차별 지출 추이</span>
+                            <span class="text-[10px] text-slate-400">(선택월 기준)</span>
+                        </h3>
+                        <div class="w-full h-40">
+                            <canvas id="weeklyChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- 오른쪽 본문: 캘린더 & 지출 목록 -->
+        <div class="lg:col-span-2 space-y-6">
+            
+            <!-- 1. 달력 형태 지출 보기 -->
+            <div class="bg-white rounded-2xl p-6 shadow-md border border-sky-100">
+                <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6">
+                    <h2 class="text-lg font-bold text-sky-800 flex items-center gap-2">
+                        📅 캘린더 지출 뷰 <span class="text-sm font-normal text-slate-500">(날짜 클릭 시 내역 추가)</span>
+                    </h2>
+                    
+                    <!-- 달력 연/월 조절 컨트롤러 -->
+                    <div class="flex items-center gap-2 bg-sky-50 rounded-xl p-1">
+                        <button onclick="changeMonth(-1)" class="p-1 px-2.5 rounded-lg hover:bg-sky-200 text-sky-700 transition font-bold">&lt;</button>
+                        <span id="calendar-year-month" class="text-sm font-bold text-sky-900 px-3 min-w-[90px] text-center">2026.06</span>
+                        <button onclick="changeMonth(1)" class="p-1 px-2.5 rounded-lg hover:bg-sky-200 text-sky-700 transition font-bold">&gt;</button>
+                    </div>
+                </div>
+
+                <!-- 달력 그리드 영역 -->
+                <div class="overflow-x-auto">
+                    <div class="min-w-[450px]">
+                        <!-- 요일 헤더 -->
+                        <div class="grid grid-cols-7 gap-1 text-center font-bold text-xs text-slate-500 mb-2">
+                            <div class="text-red-400">일</div>
+                            <div>월</div>
+                            <div>화</div>
+                            <div>수</div>
+                            <div>목</div>
+                            <div>금</div>
+                            <div class="text-sky-500">토</div>
+                        </div>
+                        <!-- 달력 바디 -->
+                        <div id="calendar-grid" class="grid grid-cols-7 gap-1.5">
+                            <!-- JS로 동적 생성 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 지출 내역 관리 및 직접 입력 -->
+            <div class="bg-white rounded-2xl p-6 shadow-md border border-slate-100">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4 pb-4 border-b border-slate-100">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        📝 지출 내역 목록
+                    </h2>
+                    
+                    <!-- 필터 및 엑셀 다운로드 컨트롤러 -->
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <!-- 엑셀 다운로드 버튼 추가 -->
+                        <button onclick="exportToExcel()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition shadow-sm flex items-center gap-1 shrink-0">
+                            <span>엑셀 다운로드 📥</span>
+                        </button>
+                        <select id="filter-category" onchange="renderAll()" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:outline-none">
+                            <option value="all">모든 카테고리</option>
+                            <option value="업무">업무</option>
+                            <option value="식비">식비</option>
+                            <option value="출장">출장</option>
+                            <option value="교육">교육</option>
+                            <option value="기타">기타</option>
+                        </select>
+                        <select id="filter-member" onchange="renderAll()" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:outline-none">
+                            <option value="all">모든 팀원</option>
+                            <!-- 동적으로 멤버 옵션 렌더링 -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 지출 직접 추가 Form -->
+                <div class="bg-sky-50/50 p-4 rounded-xl border border-sky-100/50 mb-6">
+                    <h3 class="text-xs font-bold text-sky-800 mb-3 flex items-center gap-1">✨ 지출 내역 수동 등록</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+                        <div>
+                            <label class="block text-[10px] text-slate-500 mb-1">날짜</label>
+                            <input type="date" id="input-date" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-300">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-500 mb-1">팀원</label>
+                            <select id="input-member" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-sky-300">
+                                <!-- 동적 로드 -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-500 mb-1">카테고리</label>
+                            <select id="input-category" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-sky-300">
+                                <option value="업무">업무</option>
+                                <option value="식비">식비</option>
+                                <option value="출장">출장</option>
+                                <option value="교육">교육</option>
+                                <option value="기타">기타</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-500 mb-1">금액 (원)</label>
+                            <input type="number" id="input-amount" placeholder="금액 입력" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-300 text-right">
+                        </div>
+                        <div class="md:col-span-5 flex gap-2">
+                            <input type="text" id="input-memo" placeholder="상세 사용 내역(메모)을 입력해 주세요" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-300">
+                            <button onclick="addLedgerItem()" class="bg-sky-400 hover:bg-sky-500 text-white font-bold px-5 py-1.5 rounded-lg text-xs transition shadow-sm shrink-0">
+                                내역 등록
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 지출 내역 목록 리스트 -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[500px]">
+                        <thead>
+                            <tr class="border-b border-slate-100 text-[11px] font-bold text-slate-400 tracking-wider">
+                                <th class="pb-2 w-28">날짜</th>
+                                <th class="pb-2 w-20">팀원</th>
+                                <th class="pb-2 w-20">카테고리</th>
+                                <th class="pb-2">내용</th>
+                                <th class="pb-2 text-right w-28">금액</th>
+                                <th class="pb-2 text-center w-12">관리</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ledger-table-body" class="text-xs divide-y divide-slate-50 font-medium">
+                            <!-- JS 동적 렌더링 -->
+                        </tbody>
+                    </table>
+                    
+                    <div id="no-data-msg" class="hidden text-center py-12 text-slate-400 text-xs">
+                        🏝️ 필터링된 지출 내역이 없습니다. 여름휴가를 떠났을까요?
+                    </div>
+                </div>
+
+                <!-- 총 지출 요약 바 -->
+                <div class="mt-4 p-4 bg-amber-50 border border-amber-100 rounded-2xl flex flex-col sm:flex-row justify-between items-center gap-2">
+                    <div class="text-xs text-amber-800 font-bold">
+                        🏖️ 필터링된 합계금액 / 전체 총 지출금액
+                    </div>
+                    <div class="text-right">
+                        <span id="filtered-total-amount" class="text-lg font-bold text-amber-700">0원</span>
+                        <span class="text-xs text-slate-400 font-normal"> / 총 <span id="entire-total-amount" class="font-bold">0원</span></span>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- 모달: 특정 날짜 지출 보기 & 추가 단축창 -->
+    <div id="date-modal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-sky-100 transform transition-transform scale-95 duration-200">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3 mb-4">
+                <h3 class="font-bold text-sky-800 text-lg flex items-center gap-1.5">
+                    📅 <span id="modal-date-title">2026-06-29</span> 지출 관리
+                </h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            </div>
+
+            <!-- 해당 일자의 미니 지출 내역 -->
+            <div class="mb-4">
+                <h4 class="text-[11px] font-bold text-slate-400 mb-2 uppercase">현재 지출 내역</h4>
+                <div id="modal-ledger-list" class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                    <!-- JS 로드 -->
+                </div>
+            </div>
+
+            <!-- 간편 지출 추가 영역 -->
+            <div class="bg-sky-50/50 p-4 rounded-2xl border border-sky-100/50">
+                <h4 class="text-xs font-bold text-sky-800 mb-3 flex items-center gap-1">🍉 이 날짜에 지출 간편 추가</h4>
+                <div class="space-y-2.5">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] text-slate-500 mb-0.5">결제자 (팀원)</label>
+                            <select id="modal-input-member" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-500 mb-0.5">카테고리</label>
+                            <select id="modal-input-category" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none">
+                                <option value="업무">업무</option>
+                                <option value="식비">식비</option>
+                                <option value="출장">출장</option>
+                                <option value="교육">교육</option>
+                                <option value="기타">기타</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-500 mb-0.5">지출 내용 (메모)</label>
+                        <input type="text" id="modal-input-memo" placeholder="예: 시원한 수박화채 3통 구매" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-500 mb-0.5">사용 금액 (원)</label>
+                        <input type="number" id="modal-input-amount" placeholder="금액 입력" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none text-right font-semibold text-sky-900">
+                    </div>
+                    <button onclick="addModalLedgerItem()" class="w-full bg-sky-400 hover:bg-sky-500 text-white text-xs font-bold py-2 rounded-xl transition shadow-sm mt-1">
+                        등록하기
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 푸터 -->
+    <footer class="text-center text-[11px] text-slate-400 mt-12">
+        <p>🌴 파스텔 샌드비치 가계부 &copy; 2026. 야자수 아래 조개껍데기 디자인 제작.</p>
+    </footer>
+
+    <!-- JavaScript 로직 -->
+    <script>
+        // 초기 데이터 세팅 (첫 로드 시 예시 데이터 제공)
+        let state = {
+            targetBudget: 1500000,
+            members: ["서준", "하윤", "도윤", "민서"],
+            ledgers: [
+                { id: 1, date: "2026-06-05", member: "서준", category: "업무", memo: "팀 회의실 에어컨 세척", amount: 120000 },
+                { id: 2, date: "2026-06-10", member: "하윤", category: "식비", memo: "해변 아이스크림 간식", amount: 24000 },
+                { id: 3, date: "2026-06-15", member: "도윤", category: "출장", memo: "부산 출장 KTX 왕복", amount: 110000 },
+                { id: 4, date: "2026-06-18", member: "민서", category: "기타", memo: "비치볼 및 야자수 튜브 구매", amount: 45000 },
+                { id: 5, date: "2026-06-25", member: "서준", category: "식비", memo: "팀 단합 회식 (조개구이)", amount: 350000 },
+                { id: 6, date: "2026-06-28", member: "도윤", category: "업무", memo: "사무실 제습제 구매", amount: 32000 },
+                { id: 7, date: "2026-06-29", member: "하윤", category: "식비", memo: "수박화채 컵 주스 배달", amount: 45000 },
+                { id: 8, date: "2026-06-12", member: "민서", category: "교육", memo: "여름 시즌 도서 구입비", amount: 62000 },
+                { id: 9, date: "2026-06-22", member: "도윤", category: "교육", memo: "팀 직무 온라인 교육비", amount: 150000 }
+            ],
+            currentYear: 2026,
+            currentMonth: 6, // 1~12 기반
+            selectedDateForModal: null
+        };
+
+        // 카테고리별 테마 칼라 설정 (파스텔 톤)
+        const categoryColors = {
+            "업무": { bg: "bg-blue-100", text: "text-blue-800", border: "border-blue-200", chart: "rgba(186, 230, 253, 0.9)" }, // sky-200
+            "식비": { bg: "bg-emerald-100", text: "text-emerald-800", border: "border-emerald-200", chart: "rgba(167, 243, 208, 0.9)" }, // emerald-200
+            "출장": { bg: "bg-purple-100", text: "text-purple-800", border: "border-purple-200", chart: "rgba(233, 213, 255, 0.9)" }, // purple-200
+            "교육": { bg: "bg-indigo-100", text: "text-indigo-800", border: "border-indigo-200", chart: "rgba(199, 210, 254, 0.9)" }, // indigo-200
+            "기타": { bg: "bg-orange-100", text: "text-orange-800", border: "border-orange-200", chart: "rgba(fed7aa, 213, 255, 0.9)" } // orange-200
+        };
+
+        // Chart.js 인스턴스 전역 관리 (재렌더링 시 제거 후 생성 목적)
+        let categoryChartInstance = null;
+        let weeklyChartInstance = null;
+
+        // 로컬스토리지에서 복원 또는 기본값 적용
+        function loadState() {
+            const saved = localStorage.getItem("team_budget_state");
+            if (saved) {
+                try {
+                    state = JSON.parse(saved);
+                } catch (e) {
+                    console.error("데이터 파싱 실패, 기본값으로 로드합니다.", e);
+                }
+            }
+            // 오늘의 년/월로 기본 세팅 (로컬스토리지가 없었을 경우 대비)
+            const today = new Date();
+            state.currentYear = state.currentYear || today.getFullYear();
+            state.currentMonth = state.currentMonth || (today.getMonth() + 1);
+            
+            // 오늘 날짜 기본 세팅
+            const todayStr = today.toISOString().split('T')[0];
+            document.getElementById('input-date').value = todayStr;
+        }
+
+        // 로컬스토리지에 저장
+        function saveState() {
+            localStorage.setItem("team_budget_state", JSON.stringify(state));
+        }
+
+        // 전체 렌더링 오케스트레이터
+        function renderAll() {
+            renderBudgetStatus();
+            renderMembers();
+            renderMemberSelectDropdowns();
+            renderCalendar();
+            renderLedgerTable();
+            renderStatsCharts(); // 차트 그리기 추가
+            saveState();
+        }
+
+        // 1. 목표 예산 & 경고 시스템 렌더링
+        function renderBudgetStatus() {
+            document.getElementById('target-budget-input').value = state.targetBudget;
+            
+            // 이번 달의 지출 총합 구하기
+            const thisMonthPrefix = `${state.currentYear}-${String(state.currentMonth).padStart(2, '0')}`;
+            const thisMonthTotal = state.ledgers
+                .filter(item => item.date.startsWith(thisMonthPrefix))
+                .reduce((sum, item) => sum + item.amount, 0);
+
+            // 예산 달성 비율
+            let ratio = 0;
+            if (state.targetBudget > 0) {
+                ratio = Math.round((thisMonthTotal / state.targetBudget) * 100);
+            }
+
+            document.getElementById('budget-ratio-text').innerText = `${ratio}% (${thisMonthTotal.toLocaleString()}원 / ${state.targetBudget.toLocaleString()}원)`;
+            
+            const progressBar = document.getElementById('budget-progress-bar');
+            progressBar.style.width = `${Math.min(ratio, 100)}%`;
+
+            // 초과 시 경고 표시 및 수박 애니메이션 변경
+            const warningBox = document.getElementById('budget-warning-box');
+            const statusEmoji = document.getElementById('budget-status-emoji');
+            
+            if (ratio >= 100) {
+                progressBar.className = "bg-rose-400 h-full transition-all duration-500";
+                warningBox.classList.remove('hidden');
+                statusEmoji.innerText = "🚨";
+                statusEmoji.classList.add('shake-animation');
+            } else if (ratio >= 80) {
+                progressBar.className = "bg-amber-300 h-full transition-all duration-500";
+                warningBox.classList.add('hidden');
+                statusEmoji.innerText = "🍉";
+                statusEmoji.classList.remove('shake-animation');
+            } else {
+                progressBar.className = "bg-teal-200 h-full transition-all duration-500";
+                warningBox.classList.add('hidden');
+                statusEmoji.innerText = "🍉";
+                statusEmoji.classList.remove('shake-animation');
+            }
+        }
+
+        // 목표 예산 수정 등록
+        function updateTargetBudget() {
+            const val = parseInt(document.getElementById('target-budget-input').value);
+            if (isNaN(val) || val < 0) {
+                showCustomMessage("예산 금액을 올바르게 입력해 주세요!");
+                return;
+            }
+            state.targetBudget = val;
+            renderAll();
+        }
+
+        // 2. 팀원 이름 렌더링
+        function renderMembers() {
+            const listEl = document.getElementById('member-badge-list');
+            listEl.innerHTML = "";
+            
+            if (state.members.length === 0) {
+                listEl.innerHTML = `<span class="text-xs text-slate-400 italic">등록된 팀원이 없습니다.</span>`;
+                return;
+            }
+
+            // 멤버 목록 뱃지 그리기
+            state.members.forEach(name => {
+                const badge = document.createElement('button');
+                badge.className = "text-xs px-2.5 py-1 bg-amber-100 hover:bg-rose-200 text-amber-900 rounded-full transition font-semibold flex items-center gap-1 border border-amber-200/50";
+                badge.innerHTML = `<span>${name}</span> <span class="text-[9px] text-slate-400 font-bold">X</span>`;
+                badge.title = "클릭 시 삭제";
+                badge.onclick = () => deleteTeamMember(name);
+                listEl.appendChild(badge);
+            });
+        }
+
+        // 팀원 등록하기
+        function addTeamMember() {
+            const input = document.getElementById('member-name-input');
+            const name = input.value.trim();
+            if (!name) return;
+            if (state.members.includes(name)) {
+                showCustomMessage("이미 등록된 팀원 이름입니다.");
+                return;
+            }
+            state.members.push(name);
+            input.value = "";
+            renderAll();
+        }
+
+        // 팀원 삭제하기
+        function deleteTeamMember(name) {
+            state.members = state.members.filter(m => m !== name);
+            renderAll();
+        }
+
+        // 드롭다운 및 선택창에 등록된 멤버 목록 동기화
+        function renderMemberSelectDropdowns() {
+            const selectFilter = document.getElementById('filter-member');
+            const selectForm = document.getElementById('input-member');
+            const selectModal = document.getElementById('modal-input-member');
+
+            // 1. 메인 필터 드롭다운 업데이트 (첫 '모든 팀원' 옵션 유지)
+            const currentFilterVal = selectFilter.value;
+            selectFilter.innerHTML = `<option value="all">모든 팀원</option>`;
+            state.members.forEach(m => {
+                selectFilter.innerHTML += `<option value="${m}">${m}</option>`;
+            });
+            // 이전 값 복원 시도
+            if (state.members.includes(currentFilterVal) || currentFilterVal === "all") {
+                selectFilter.value = currentFilterVal;
+            } else {
+                selectFilter.value = "all";
+            }
+
+            // 2. 입력 폼 드롭다운 업데이트
+            selectForm.innerHTML = "";
+            state.members.forEach(m => {
+                selectForm.innerHTML += `<option value="${m}">${m}</option>`;
+            });
+
+            // 3. 모달 드롭다운 업데이트
+            selectModal.innerHTML = "";
+            state.members.forEach(m => {
+                selectModal.innerHTML += `<option value="${m}">${m}</option>`;
+            });
+        }
+
+        // 3. 캘린더 생성 및 렌더링
+        function renderCalendar() {
+            // 현재 연도/월 타이틀 반영
+            document.getElementById('calendar-year-month').innerText = `${state.currentYear}년 ${state.currentMonth}월`;
+
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = "";
+
+            // 월별 일수 및 시작 요일 구하기
+            const firstDayIndex = new Date(state.currentYear, state.currentMonth - 1, 1).getDay();
+            const daysInMonth = new Date(state.currentYear, state.currentMonth, 0).getDate();
+
+            // 이전 달의 끝부분 채우기용 데이터 구하기
+            const prevMonthDays = new Date(state.currentYear, state.currentMonth - 1, 0).getDate();
+
+            // 1. 공백 처리 (이전 달 날짜들로 흐릿하게 표현)
+            for (let i = firstDayIndex - 1; i >= 0; i--) {
+                const day = prevMonthDays - i;
+                const cell = document.createElement('div');
+                cell.className = "bg-slate-50/50 border border-slate-100 rounded-xl p-1.5 h-16 opacity-40 select-none text-[10px] text-slate-300 flex flex-col justify-between";
+                cell.innerHTML = `<span>${day}</span>`;
+                grid.appendChild(cell);
+            }
+
+            // 2. 이번 달 날짜들 생성
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${state.currentYear}-${String(state.currentMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                
+                // 이 날짜에 지출된 내역들 수집 및 총합
+                const dayLedgers = state.ledgers.filter(item => item.date === dateStr);
+                const daySum = dayLedgers.reduce((sum, item) => sum + item.amount, 0);
+
+                // 셀 껍데기
+                const cell = document.createElement('button');
+                cell.type = "button";
+                
+                // 오늘 날짜 여부 체크
+                const today = new Date();
+                const isToday = today.getFullYear() === state.currentYear && 
+                                (today.getMonth() + 1) === state.currentMonth && 
+                                today.getDate() === day;
+
+                let cellStyle = "bg-white border border-slate-100 hover:border-sky-300 hover:shadow-sm text-left p-1.5 h-16 rounded-xl transition flex flex-col justify-between overflow-hidden ";
+                if (isToday) {
+                    cellStyle += " ring-2 ring-teal-200 bg-teal-50/20 ";
+                }
+
+                // 요일 색깔
+                const weekdayIndex = (firstDayIndex + day - 1) % 7;
+                let dayNumClass = "font-bold text-[11px] ";
+                if (weekdayIndex === 0) dayNumClass += "text-red-400"; // 일요일
+                else if (weekdayIndex === 6) dayNumClass += "text-sky-500"; // 토요일
+                else dayNumClass += "text-slate-600";
+
+                let innerHTML = `
+                    <div class="flex justify-between items-center w-full">
+                        <span class="${dayNumClass}">${day}</span>
+                        ${isToday ? '<span class="text-[9px] bg-teal-100 text-teal-800 px-1 rounded">오늘</span>' : ''}
+                    </div>
+                `;
+
+                if (daySum > 0) {
+                    innerHTML += `
+                        <div class="text-[9px] font-bold text-rose-500 truncate w-full text-right" title="총 ${daySum.toLocaleString()}원 지출">
+                            -${(daySum >= 10000 ? Math.floor(daySum / 10000) + '만+' : daySum.toLocaleString())}
+                        </div>
+                    `;
+                }
+
+                cell.className = cellStyle;
+                cell.innerHTML = innerHTML;
+                cell.onclick = () => openModal(dateStr);
+
+                grid.appendChild(cell);
+            }
+
+            // 3. 다음 달 채우기 (끝부분 격자 균형 맞추기)
+            const totalCells = firstDayIndex + daysInMonth;
+            const nextCellsNeeded = 42 - totalCells; // 6주 포맷 기준
+            for (let i = 1; i <= nextCellsNeeded; i++) {
+                const cell = document.createElement('div');
+                cell.className = "bg-slate-50/50 border border-slate-100 rounded-xl p-1.5 h-16 opacity-40 select-none text-[10px] text-slate-300 flex flex-col justify-between";
+                cell.innerHTML = `<span>${i}</span>`;
+                grid.appendChild(cell);
+            }
+        }
+
+        // 월 이동 핸들러
+        function changeMonth(offset) {
+            state.currentMonth += offset;
+            if (state.currentMonth < 1) {
+                state.currentMonth = 12;
+                state.currentYear -= 1;
+            } else if (state.currentMonth > 12) {
+                state.currentMonth = 1;
+                state.currentYear += 1;
+            }
+            renderAll();
+        }
+
+        // 4. 지출 내역 테이블 렌더링
+        function renderLedgerTable() {
+            const tableBody = document.getElementById('ledger-table-body');
+            const filterCat = document.getElementById('filter-category').value;
+            const filterMem = document.getElementById('filter-member').value;
+            const noDataMsg = document.getElementById('no-data-msg');
+
+            tableBody.innerHTML = "";
+
+            // 필터링 적용
+            const filtered = state.ledgers.filter(item => {
+                const catMatch = (filterCat === "all" || item.category === filterCat);
+                const memMatch = (filterMem === "all" || item.member === filterMem);
+                return catMatch && memMatch;
+            });
+
+            // 정렬: 최신 날짜순
+            filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            if (filtered.length === 0) {
+                noDataMsg.classList.remove('hidden');
+            } else {
+                noDataMsg.classList.add('hidden');
+                
+                filtered.forEach(item => {
+                    const colorScheme = categoryColors[item.category] || { bg: "bg-slate-100", text: "text-slate-800", border: "border-slate-200" };
+                    
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-50/80 transition-colors";
+                    tr.innerHTML = `
+                        <td class="py-3 text-slate-500 font-semibold">${item.date}</td>
+                        <td class="py-3"><span class="px-2 py-0.5 bg-sky-50 text-sky-800 rounded-md border border-sky-100 font-bold">${item.member}</span></td>
+                        <td class="py-3">
+                            <span class="px-2 py-0.5 ${colorScheme.bg} ${colorScheme.text} ${colorScheme.border} border rounded-md font-bold text-[10px]">
+                                ${item.category}
+                            </span>
+                        </td>
+                        <td class="py-3 text-slate-700 truncate max-w-xs" title="${item.memo || '-'}">${item.memo || '<span class="text-slate-300 italic">내용 없음</span>'}</td>
+                        <td class="py-3 text-right font-bold text-slate-800">${item.amount.toLocaleString()}원</td>
+                        <td class="py-3 text-center">
+                            <button onclick="deleteLedgerItem(${item.id})" class="text-rose-400 hover:text-rose-600 font-bold px-1 transition text-sm">삭제</button>
+                        </td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+            }
+
+            // 합계금액 연산
+            const filteredTotal = filtered.reduce((sum, item) => sum + item.amount, 0);
+            const entireTotal = state.ledgers.reduce((sum, item) => sum + item.amount, 0);
+
+            document.getElementById('filtered-total-amount').innerText = `${filteredTotal.toLocaleString()}원`;
+            document.getElementById('entire-total-amount').innerText = `${entireTotal.toLocaleString()}원`;
+        }
+
+        // 지출 등록 핸들러 (수동 입력 폼)
+        function addLedgerItem() {
+            const date = document.getElementById('input-date').value;
+            const member = document.getElementById('input-member').value;
+            const category = document.getElementById('input-category').value;
+            const amount = parseInt(document.getElementById('input-amount').value);
+            const memo = document.getElementById('input-memo').value.trim();
+
+            if (!date) {
+                showCustomMessage("날짜를 지정해 주세요!");
+                return;
+            }
+            if (!member) {
+                showCustomMessage("팀원을 등록한 후 지출을 추가해 주세요!");
+                return;
+            }
+            if (isNaN(amount) || amount <= 0) {
+                showCustomMessage("금액을 올바르게 입력해 주세요!");
+                return;
+            }
+
+            const newItem = {
+                id: Date.now() + Math.random(),
+                date,
+                member,
+                category,
+                memo,
+                amount
+            };
+
+            state.ledgers.push(newItem);
+            
+            // 입력 폼 비우기
+            document.getElementById('input-amount').value = "";
+            document.getElementById('input-memo').value = "";
+
+            // 달력 동기화
+            const addedDate = new Date(date);
+            state.currentYear = addedDate.getFullYear();
+            state.currentMonth = addedDate.getMonth() + 1;
+
+            renderAll();
+        }
+
+        // 지출 삭제 핸들러
+        function deleteLedgerItem(id) {
+            state.ledgers = state.ledgers.filter(item => item.id !== id);
+            renderAll();
+            // 혹시 열려있을 모달 지출 리스트도 갱신
+            if (state.selectedDateForModal) {
+                refreshModalList();
+            }
+        }
+
+        // 5. 차트 렌더링 (Chart.js 적용)
+        function renderStatsCharts() {
+            const activeMonthPrefix = `${state.currentYear}-${String(state.currentMonth).padStart(2, '0')}`;
+            // 선택된 월의 지출 데이터만 필터링
+            const monthlyLedgers = state.ledgers.filter(item => item.date.startsWith(activeMonthPrefix));
+
+            // --- 5-1. 카테고리별 차트 구성 ---
+            const categories = ["업무", "식비", "출장", "교육", "기타"];
+            const categorySums = { "업무": 0, "식비": 0, "출장": 0, "교육": 0, "기타": 0 };
+            
+            monthlyLedgers.forEach(item => {
+                if (categorySums[item.category] !== undefined) {
+                    categorySums[item.category] += item.amount;
+                }
+            });
+
+            const categoryDataValues = categories.map(cat => categorySums[cat]);
+            const categoryColorsList = [
+                'rgba(186, 230, 253, 0.85)', // 업무 (sky)
+                'rgba(167, 243, 208, 0.85)', // 식비 (emerald)
+                'rgba(233, 213, 255, 0.85)', // 출장 (purple)
+                'rgba(199, 210, 254, 0.85)', // 교육 (indigo)
+                'rgba(254, 215, 170, 0.85)'  // 기타 (orange)
+            ];
+
+            if (categoryChartInstance) {
+                categoryChartInstance.destroy();
+            }
+
+            const ctxCategory = document.getElementById('categoryChart').getContext('2d');
+            categoryChartInstance = new Chart(ctxCategory, {
+                type: 'doughnut',
+                data: {
+                    labels: categories,
+                    datasets: [{
+                        data: categoryDataValues,
+                        backgroundColor: categoryColorsList,
+                        borderColor: '#ffffff',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                boxWidth: 12,
+                                font: { size: 10, family: 'Nanum Gothic' }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const value = context.raw || 0;
+                                    return ` ${context.label}: ${value.toLocaleString()}원`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // --- 5-2. 주차별 차트 구성 ---
+            // 주차 공식: (1~7일=1주, 8~14일=2주, 15~21일=3주, 22~28일=4주, 29일이상=5주)
+            const weeklySums = [0, 0, 0, 0, 0]; // Index 0: 1주 ~ Index 4: 5주
+
+            monthlyLedgers.forEach(item => {
+                const day = parseInt(item.date.split('-')[2]);
+                if (day <= 7) {
+                    weeklySums[0] += item.amount;
+                } else if (day <= 14) {
+                    weeklySums[1] += item.amount;
+                } else if (day <= 21) {
+                    weeklySums[2] += item.amount;
+                } else if (day <= 28) {
+                    weeklySums[3] += item.amount;
+                } else {
+                    weeklySums[4] += item.amount;
+                }
+            });
+
+            if (weeklyChartInstance) {
+                weeklyChartInstance.destroy();
+            }
+
+            const ctxWeekly = document.getElementById('weeklyChart').getContext('2d');
+            weeklyChartInstance = new Chart(ctxWeekly, {
+                type: 'bar',
+                data: {
+                    labels: ['1주차 (1~7)', '2주차 (8~14)', '3주차 (15~21)', '4주차 (22~28)', '5주차 (29~)'],
+                    datasets: [{
+                        label: '주차별 지출',
+                        data: weeklySums,
+                        backgroundColor: 'rgba(14, 165, 233, 0.4)', // 파스텔 하늘색 바
+                        borderColor: '#0284c7',
+                        borderWidth: 1.5,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` 지출: ${context.raw.toLocaleString()}원`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                font: { size: 9 },
+                                callback: function(value) {
+                                    if (value >= 10000) {
+                                        return (value / 10000) + '만 원';
+                                    }
+                                    return value;
+                                }
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                font: { size: 9, family: 'Nanum Gothic' }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 6. 엑셀 다운로드 (XLSX) 함수 구현
+        function exportToExcel() {
+            if (state.ledgers.length === 0) {
+                showCustomMessage("내보낼 지출 내역이 없습니다!");
+                return;
+            }
+
+            // 한글 키 이름을 가진 시트 데이터로 변환
+            const exportData = state.ledgers.map(item => ({
+                "날짜": item.date,
+                "팀원": item.member,
+                "카테고리": item.category,
+                "내역(메모)": item.memo || "-",
+                "금액(원)": item.amount
+            }));
+
+            // Excel 워크북 생성
+            const worksheet = XLSX.utils.json_to_sheet(exportData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "여름팀가계부");
+
+            // 컬럼 너비 최적화 설정
+            worksheet["!cols"] = [
+                { wch: 15 }, // 날짜
+                { wch: 10 }, // 팀원
+                { wch: 12 }, // 카테고리
+                { wch: 30 }, // 내역
+                { wch: 16 }  // 금액
+            ];
+
+            // 오늘 날짜 구해서 파일 이름에 추가
+            const today = new Date().toISOString().split('T')[0];
+            const fileName = `여름팀_공동가계부_${today}.xlsx`;
+
+            // 파일 쓰기 및 다운로드 트리거
+            XLSX.writeFile(workbook, fileName);
+            showCustomMessage("지출 내역 엑셀 다운로드 완료! 📥");
+        }
+
+        // --- 모달 기능 ---
+        function openModal(dateStr) {
+            state.selectedDateForModal = dateStr;
+            document.getElementById('modal-date-title').innerText = dateStr;
+            
+            // 모달 내 간편 입력의 디폴트값 세팅
+            document.getElementById('modal-input-amount').value = "";
+            document.getElementById('modal-input-memo').value = "";
+
+            refreshModalList();
+
+            const modal = document.getElementById('date-modal');
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('date-modal').classList.add('hidden');
+            state.selectedDateForModal = null;
+        }
+
+        // 모달 내 특정 일자 지출 리스트 리프레시
+        function refreshModalList() {
+            const listEl = document.getElementById('modal-ledger-list');
+            listEl.innerHTML = "";
+
+            const dayLedgers = state.ledgers.filter(item => item.date === state.selectedDateForModal);
+            
+            if (dayLedgers.length === 0) {
+                listEl.innerHTML = `<p class="text-slate-400 text-xs italic text-center py-4">🌴 아직 이 날짜에 등록된 지출이 없어요.</p>`;
+                return;
+            }
+
+            dayLedgers.forEach(item => {
+                const div = document.createElement('div');
+                div.className = "flex justify-between items-center bg-slate-50 border border-slate-100 p-2 rounded-xl text-xs";
+                div.innerHTML = `
+                    <div class="truncate max-w-[240px]">
+                        <span class="font-bold text-sky-700 bg-sky-50 px-1 py-0.5 rounded border border-sky-100 mr-1">${item.member}</span>
+                        <span class="font-semibold text-slate-600">[${item.category}]</span> 
+                        <span class="text-slate-500">${item.memo || '지출'}</span>
+                    </div>
+                    <div class="flex items-center gap-2 font-bold text-slate-800 shrink-0">
+                        <span>${item.amount.toLocaleString()}원</span>
+                        <button onclick="deleteLedgerItem(${item.id})" class="text-red-400 hover:text-red-600 px-1 font-bold">×</button>
+                    </div>
+                `;
+                listEl.appendChild(div);
+            });
+        }
+
+        // 모달 간편 등록
+        function addModalLedgerItem() {
+            const date = state.selectedDateForModal;
+            const member = document.getElementById('modal-input-member').value;
+            const category = document.getElementById('modal-input-category').value;
+            const amount = parseInt(document.getElementById('modal-input-amount').value);
+            const memo = document.getElementById('modal-input-memo').value.trim();
+
+            if (!member) {
+                showCustomMessage("팀원을 등록해 주세요!");
+                return;
+            }
+            if (isNaN(amount) || amount <= 0) {
+                showCustomMessage("금액을 정확하게 입력해 주세요!");
+                return;
+            }
+
+            const newItem = {
+                id: Date.now() + Math.random(),
+                date,
+                member,
+                category,
+                memo,
+                amount
+            };
+
+            state.ledgers.push(newItem);
+            
+            // 입력창 초기화 및 리스트 리프레시
+            document.getElementById('modal-input-amount').value = "";
+            document.getElementById('modal-input-memo').value = "";
+
+            refreshModalList();
+            renderAll();
+        }
+
+        // 임시 커스텀 토스트 알림창 (alert 차단 우회용)
+        function showCustomMessage(msg) {
+            const toast = document.createElement('div');
+            toast.className = "fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-800/95 text-white text-xs font-semibold px-6 py-3 rounded-2xl shadow-xl z-55 flex items-center gap-2 transition duration-300 transform translate-y-2 opacity-0";
+            toast.innerHTML = `<span>🏝️</span> <span>${msg}</span>`;
+            document.body.appendChild(toast);
+            
+            // 애니메이션 등장 효과
+            setTimeout(() => {
+                toast.classList.remove('opacity-0', 'translate-y-2');
+            }, 50);
+
+            // 2.5초 후 증발
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 2500);
+        }
+
+        // 외부 레이아웃 클릭 시 모달 닫기 지원
+        window.onclick = function(event) {
+            const modal = document.getElementById('date-modal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+
+        // 애플리케이션 초기 구동
+        window.onload = function() {
+            loadState();
+            renderAll();
+        };
+    </script>
+</body>
+</html>
